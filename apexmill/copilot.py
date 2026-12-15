@@ -12,7 +12,7 @@ import time
 from .engine import classify, LOOP_GROUPS
 from .analytics import LEVERS, whatif
 
-MODELS = ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", MODELS[0])
 MAX_STEPS = 6
 
@@ -141,7 +141,29 @@ def run_tool(name: str, args: dict, ctx: dict) -> dict:
 
 
 def ask(message: str, history: list[dict], ctx: dict, model: str | None = None) -> dict:
-    """Run one copilot turn. Returns {'text','tools','usage','model'}."""
+    """Run one copilot turn; if the chosen model is overloaded (503/429), try the other models once each."""
+    model = model or DEFAULT_MODEL
+    order = [model] + [m for m in MODELS if m != model]
+    last = None
+    for m in order:
+        try:
+            out = _ask(message, history, ctx, m)
+            if m != model:
+                out["note"] = f"{model} was busy, so {m} answered."
+            return out
+        except NotConfigured:
+            raise
+        except Exception as e:
+            if any(code in str(e) for code in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
+                print(f"[copilot] {m} busy: {str(e)[:120]}", flush=True)
+                last = e
+                continue
+            raise
+    raise last
+
+
+def _ask(message: str, history: list[dict], ctx: dict, model: str | None = None) -> dict:
+    """Run one copilot turn with one model. Returns {'text','tools','usage','model'}."""
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise NotConfigured("GEMINI_API_KEY is not set on the server.")

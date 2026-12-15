@@ -505,7 +505,7 @@ function drawStrip(){
 function msgHTML(m){
   if(m.role==="user")return `<div class="msg u">${esc(m.text)}</div>`;
   const tools=(m.tools||[]).map(t=>`<span title="${esc(JSON.stringify(t.args))}">${t.ok?"✓":"✗"} ${esc(t.name)}</span>`).join("");
-  return `<div class="msg m">${esc(m.text)}${tools?`<div class="tools"><span style="border:0;padding-left:0">Tools used:</span>${tools}</div>`:'<div class="tools"><span>No tools used: answer not grounded in data</span></div>'}${m.usage?`<div class="small" style="margin-top:6px">${esc(m.model)} · ${m.usage.input+m.usage.output} tokens · ${m.usage.seconds}s</div>`:""}</div>`;
+  return `<div class="msg m">${esc(m.text)}${tools?`<div class="tools"><span style="border:0;padding-left:0">Tools used:</span>${tools}</div>`:'<div class="tools"><span>No tools used: answer not grounded in data</span></div>'}${m.usage?`<div class="small" style="margin-top:6px">${m.note?esc(m.note)+" · ":""}${esc(m.model)} · ${m.usage.input+m.usage.output} tokens · ${m.usage.seconds}s</div>`:""}</div>`;
 }
 async function bindAssistant(M){
   const box=$("ansBox"), ai=CFG.ai.configured;
