@@ -166,7 +166,7 @@ def test_copilot_loop_with_mocked_gemini(monkeypatch):
                                                  usage_metadata=um)
 
     class FakeClient:
-        def __init__(self, api_key):
+        def __init__(self, api_key, http_options=None):
             assert api_key == "k"
             self.models = FakeModels()
 
