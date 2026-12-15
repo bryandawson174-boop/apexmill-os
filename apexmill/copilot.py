@@ -149,7 +149,10 @@ def ask(message: str, history: list[dict], ctx: dict, model: str | None = None) 
     from google.genai import types
 
     model = model or DEFAULT_MODEL
-    client = genai.Client(api_key=key)
+    # hard limits so a slow or rate-limited provider returns an error instead of hanging the request
+    client = genai.Client(api_key=key, http_options=types.HttpOptions(
+        timeout=int(os.getenv("GEMINI_TIMEOUT_MS", "40000")),
+        retry_options=types.HttpRetryOptions(attempts=2, initial_delay=1.0, max_delay=4.0)))
     decls = [types.FunctionDeclaration(name=t["name"], description=t["description"], parameters_json_schema=t["parameters"])
              for t in tool_specs()]
     config = types.GenerateContentConfig(system_instruction=SYSTEM, tools=[types.Tool(function_declarations=decls)],
@@ -160,7 +163,10 @@ def ask(message: str, history: list[dict], ctx: dict, model: str | None = None) 
     contents.append(types.Content(role="user", parts=[types.Part.from_text(text=message)]))
     used, tin, tout = [], 0, 0
     t0 = time.time()
-    for _ in range(MAX_STEPS):
+    for step in range(MAX_STEPS):
+        if time.time() - t0 > 100:
+            raise TimeoutError("The AI took longer than 100 seconds; try a narrower question.")
+        print(f"[copilot] step {step} model={model}", flush=True)
         resp = client.models.generate_content(model=model, contents=contents, config=config)
         um = resp.usage_metadata
         if um:

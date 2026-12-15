@@ -456,6 +456,7 @@ def api_copilot(body: AskIn, u=Depends(need("ai"))):
     except copilot.NotConfigured as e:
         raise HTTPException(503, f"AI is not connected: {e}")
     except Exception as e:
+        print(f"[copilot] ERROR {type(e).__name__}: {str(e)[:500]}", flush=True)
         with _db_lock, db() as con:
             con.execute("INSERT INTO usage(ts,user,model,input,output,seconds,ok) VALUES(?,?,?,?,?,?,0)", (time.time(), u["user"], model, 0, 0, 0))
         raise HTTPException(502, f"The AI provider returned an error: {type(e).__name__}: {str(e)[:240]}")
