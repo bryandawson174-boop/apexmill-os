@@ -137,8 +137,8 @@ def test_copilot_tools_use_real_data():
     ev, q = simulate({})
     S, A = build(ev, classify_all(q))
     ctx = {"S": S, "A": A, "src": "test", "sim": True, "params": DEFAULT_PARAMS, "filters": {}}
-    k = run_tool("get_kpis", {}, ctx)["kpis"]
-    assert k["orders"] == 150 and round(k["lead"], 1) == 8.6
+    k = run_tool("get_kpis", {}, ctx)
+    assert k["orders"] == 150 and round(k["avg_lead_time_days"], 1) == 8.6
     assert run_tool("get_order", {"order_id": "ORD-1001"}, ctx)["id"] == "ORD-1001"
     assert "error" in run_tool("get_order", {"order_id": "NOPE"}, ctx)
     w = run_tool("run_whatif", {"levers": ["qwait"]}, ctx)
@@ -160,7 +160,7 @@ def test_copilot_loop_with_mocked_gemini(monkeypatch):
             else:
                 # the tool result must have been sent back to the model
                 fr = contents[-1].parts[0].function_response
-                assert fr.name == "get_kpis" and fr.response["result"]["kpis"]["orders"] == 150
+                assert fr.name == "get_kpis" and fr.response["result"]["orders"] == 150
                 part = types.Part.from_text(text="Lead time is 8.6 days (simulated data).")
             return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=[part]))],
                                                  usage_metadata=um)

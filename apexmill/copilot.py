@@ -13,7 +13,7 @@ from .engine import classify, LOOP_GROUPS
 from .analytics import LEVERS, whatif
 
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", MODELS[0])
+DEFAULT_MODEL = os.getenv("APEXMILL_DEFAULT_MODEL", MODELS[0])  # fastest, least often overloaded
 MAX_STEPS = 6
 
 SYSTEM = """You are Apex Intelligence, the analyst inside ApexMill OS, a process-mining app for a CNC shaft line
@@ -92,8 +92,13 @@ def run_tool(name: str, args: dict, ctx: dict) -> dict:
                 "inspection_readings": len(S.get("q") or []), "filters": {a: b for a, b in (ctx.get("filters") or {}).items() if b},
                 "has_start_times": S.get("lifecycle", False)}
     if name == "get_kpis":
-        return {"kpis": {x: _r(k[x]) for x in ("orders", "throughput", "lead", "onTime", "util", "fpy", "rework", "scrap", "reject", "delay", "cost", "late", "fp")},
-                "units": "throughput orders/week; lead days; onTime/util/fpy/rework/scrap/reject %; delay days; cost INR (assumed rates)",
+        return {"orders": k["orders"], "throughput_orders_per_week": _r(k["throughput"]), "avg_lead_time_days": _r(k["lead"]),
+                "on_time_delivery_pct": _r(k["onTime"]), "late_orders": k["late"],
+                "total_delay_days_summed_over_all_late_orders": _r(k["delay"]),
+                "avg_delay_days_per_late_order": _r(k["delay"] / k["late"]) if k["late"] else 0,
+                "machine_utilisation_pct": _r(k["util"]), "first_pass_yield_pct": _r(k["fpy"]), "rework_pct_of_inspected": _r(k["rework"]),
+                "scrap_pct_of_inspected": _r(k["scrap"]), "inspection_rejection_pct": _r(k["reject"]),
+                "good_parts_wrongly_rejected": k["fp"], "estimated_cost_inr_assumed_rates": _r(k["cost"], 0),
                 "promise_days_assumed": 7}
     if name == "get_bottlenecks":
         top = int(args.get("top") or 6)
@@ -173,8 +178,8 @@ def _ask(message: str, history: list[dict], ctx: dict, model: str | None = None)
     model = model or DEFAULT_MODEL
     # hard limits so a slow or rate-limited provider returns an error instead of hanging the request
     client = genai.Client(api_key=key, http_options=types.HttpOptions(
-        timeout=int(os.getenv("GEMINI_TIMEOUT_MS", "40000")),
-        retry_options=types.HttpRetryOptions(attempts=2, initial_delay=1.0, max_delay=4.0)))
+        timeout=int(os.getenv("GEMINI_TIMEOUT_MS", "25000")),
+        retry_options=types.HttpRetryOptions(attempts=1)))
     decls = [types.FunctionDeclaration(name=t["name"], description=t["description"], parameters_json_schema=t["parameters"])
              for t in tool_specs()]
     config = types.GenerateContentConfig(system_instruction=SYSTEM, tools=[types.Tool(function_declarations=decls)],
